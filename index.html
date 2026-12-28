@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scrapling Mini · 本地网页抓取小工具</title>
+<style>
+:root{
+  --bg:#f6f7fb; --surface:#fff; --surface-2:#fafbfe; --border:#e5e7ef;
+  --text:#1e2330; --muted:#6c7385; --primary:#4f46e5; --primary-dark:#4338ca;
+  --primary-soft:#eef2ff; --accent:#0ea5e9; --ok:#059669; --ok-soft:#ecfdf5;
+  --danger:#dc2626; --danger-soft:#fef2f2; --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.04);
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.55}
+a{color:var(--primary);text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.24)}
+h1{font-size:21px;margin:0;letter-spacing:-.02em;font-weight:700}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--border);background:var(--surface);border-radius:999px;font-size:12px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 24px;margin-bottom:18px}
+.section-title{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 14px}
+
+/* 四个模式按钮 */
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.mode-btn{text-align:left;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:16px 16px 15px;cursor:pointer;transition:.16s ease;box-shadow:var(--shadow);font-family:inherit;color:inherit}
+.mode-btn:hover{border-color:#c7cbf5;transform:translateY(-1px)}
+.mode-btn.active{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 4px 16px rgba(79,70,229,.12)}
+.mode-icon{width:32px;height:32px;border-radius:9px;background:#f1f3f9;display:grid;place-items:center;margin-bottom:10px;color:var(--primary)}
+.mode-btn.active .mode-icon{background:var(--primary);color:#fff}
+.mode-name{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+.mode-tag{font-size:10px;font-weight:600;color:var(--muted);background:#eef0f6;padding:1px 6px;border-radius:5px}
+.mode-btn.active .mode-tag{background:#dfe4ff;color:var(--primary-dark)}
+.mode-desc{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45}
+
+/* 表单 */
+.grid{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:#374151}
+.field .hint{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:5px}
+input[type=text],input[type=number],select,textarea{
+  width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);
+  color:var(--text);font-size:13.5px;font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+textarea{resize:vertical;min-height:82px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+.inline{display:flex;gap:10px;align-items:center}
+.inline>input{flex:1}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:9px 14px;border-radius:9px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;transition:.15s;white-space:nowrap}
+.btn:hover{background:#f3f4f8;border-color:#d1d5e3}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(79,70,229,.22)}
+.btn-primary:hover{background:var(--primary-dark);border-color:var(--primary-dark)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:7px}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn-ghost:hover{background:#f3f4f8;color:var(--text)}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#374151;cursor:pointer;user-select:none}
+.check input{accent-color:var(--primary);width:15px;height:15px}
+details.adv{margin-top:14px;border-top:1px dashed var(--border);padding-top:12px}
+details.adv summary{cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:5px}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::before{content:"▸";transition:transform .15s;display:inline-block}
+details.adv[open] summary::before{transform:rotate(90deg)}
+.actions{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+.actions .btn-primary{padding:11px 26px;font-size:14px}
+.status-line{font-size:12.5px;color:var(--muted)}
+.status-line.err{color:var(--danger);font-weight:600}
+
+/* 字段映射 */
+.fields-box{background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:14px;margin-top:2px}
+.fields-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.fields-head span{font-size:12.5px;font-weight:700;color:#374151}
+.field-row{display:grid;grid-template-columns:1fr 2fr 100px 36px;gap:8px;align-items:center;margin-bottom:8px}
+.field-row input,.field-row select{padding:7px 9px;font-size:12.5px}
+.field-row .del{border:none;background:transparent;color:#9ca3af;cursor:pointer;font-size:17px;line-height:1;padding:4px;border-radius:6px}
+.field-row .del:hover{background:var(--danger-soft);color:var(--danger)}
+.empty-tip{font-size:12px;color:var(--muted);padding:4px 0}
+
+/* 结果区 */
+.result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.result-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{font-size:11.5px;padding:4px 9px;border-radius:7px;background:#f1f3f9;color:#4b5563;border:1px solid #e8eaf2}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:#c9f2df}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:8px 14px;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input[type=text]{max-width:260px;padding:7px 11px;font-size:12.5px}
+.toolbar .spacer{flex:1}
+.table-scroll{overflow:auto;max-height:520px;border:1px solid var(--border);border-radius:10px}
+table.data{width:100%;border-collapse:collapse;font-size:12.8px}
+table.data th{position:sticky;top:0;background:#f8f9fc;text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);font-weight:700;color:#374151;white-space:nowrap}
+table.data td{padding:9px 12px;border-bottom:1px solid #f0f1f6;vertical-align:top;max-width:520px;word-break:break-word}
+table.data tr:last-child td{border-bottom:none}
+table.data tbody tr:hover{background:#fafbff}
+pre.output{margin:0;padding:16px;background:#f8f9fc;border:1px solid var(--border);border-radius:10px;max-height:520px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.md-preview{padding:20px 24px;border:1px solid var(--border);border-radius:10px;max-height:520px;overflow:auto;background:#fff;font-size:14px;line-height:1.75}
+.md-preview h1{font-size:22px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.md-preview h2{font-size:17px;margin:20px 0 8px}
+.md-preview h3{font-size:15px;margin:16px 0 6px}
+.md-preview p{margin:0 0 12px}
+.md-preview pre{background:#f4f5fa;padding:12px;border-radius:8px;overflow:auto}
+.md-preview code{background:#f1f3f9;padding:1px 5px;border-radius:4px;font-size:12.5px}
+.md-preview img{max-width:100%}
+.md-preview blockquote{border-left:3px solid var(--primary);margin:0 0 12px;padding:4px 14px;color:var(--muted);background:#fafbff}
+.placeholder{text-align:center;padding:48px 20px;color:var(--muted)}
+.placeholder .big{font-size:30px;margin-bottom:8px;opacity:.55}
+.error-box{background:var(--danger-soft);border:1px solid #fecaca;color:#991b1b;padding:14px 16px;border-radius:10px;font-size:13px}
+.loading{display:flex;align-items:center;gap:10px;color:var(--primary);padding:36px 10px;justify-content:center;font-weight:600}
+.spinner{width:18px;height:18px;border:2.5px solid #c7d2fe;border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.footer{text-align:center;color:#9ca3af;font-size:12px;margin-top:26px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e2330;color:#fff;padding:9px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.22s;box-shadow:0 10px 30px rgba(0,0,0,.2);z-index:99}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:860px){.modes{grid-template-columns:repeat(2,1fr)}.wrap{padding:18px 14px 48px}.card{padding:18px}.field-row{grid-template-columns:1fr 1.6fr 86px 30px}}
+@media(max-width:520px){.modes{grid-template-columns:1fr}.field-row{grid-template-columns:1fr 1fr}.field-row .del{grid-column:2;justify-self:end}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v7M12 15v7M2 12h7M15 12h7M4.9 4.9l4.9 4.9M14.2 14.2l4.9 4.9M19.1 4.9l-4.9 4.9M9.8 14.2l-4.9 4.9"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Scrapling Mini</h1>
+        <div class="sub">参考 D4Vinci/Scrapling 打造的本地网页抓取小工具</div>
+      </div>
+    </div>
+    <div class="badge"><span class="dot"></span>纯本地运行 · 127.0.0.1</div>
+  </header>
+
+  <div class="modes" id="modes">
+    <button class="mode-btn active" data-mode="general">
+      <div class="mode-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+      </div>
+      <div class="mode-name">通用网页 <span class="mode-tag">01</span></div>
+      <div class="mode-desc">CSS / XPath 自由提取文本、HTML、Markdown 与链接</div>
+    </button>
+    <button class="mode-btn" data-mode="markdown">
+      <div class="mode-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      </div>
+      <div class="mode-name">文章转 Markdown <span class="mode-tag">02</span></div>
+      <div class="mode-desc">自动去导航广告，提取干净正文，适合笔记与 AI 知识库</div>
+    </button>
+    <button class="mode-btn" data-mode="table">
+      <div class="mode-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>
+      </div>
+      <div class="mode-name">列表 / 表格 <span class="mode-tag">03</span></div>
+      <div class="mode-desc">按字段映射抓取列表或网页表格，一键导出 CSV</div>
+    </button>
+    <button class="mode-btn" data-mode="framework">
+      <div class="mode-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>
+      </div>
+      <div class="mode-name">通用抓取框架 <span class="mode-tag">04</span></div>
+      <div class="mode-desc">自定义字段 + 自动翻页 + 规则模板保存，批量采集</div>
+    </button>
+  </div>
+
+  <section class="card">
+    <div class="section-title">抓取参数</div>
+    <div class="grid">
+      <div class="field">
+        <label for="url">目标网址 <span class="hint">仅支持 http / https 公网地址</span></label>
+        <div class="inline">
+          <input type="text" id="url" placeholder="https://example.com" autocomplete="off">
+          <button class="btn" id="load-example" type="button">载入示例</button>
+        </div>
+      </div>
+
+      <!-- 通用网页 -->
+      <div class="mode-panel" data-panel="general">
+        <div class="row">
+          <div class="field" style="grid-column:span 2">
+            <label>CSS / XPath 选择器 <span class="hint">留空则提取整页</span></label>
+            <input type="text" id="g-selector" placeholder="例如：.quote 或 //div[@class='quote']" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>选择器语法</label>
+            <select id="g-kind"><option value="css">CSS</option><option value="xpath">XPath</option></select>
+          </div>
+          <div class="field">
+            <label>提取内容</label>
+            <select id="g-extract">
+              <option value="text">纯文本</option>
+              <option value="html">HTML 片段</option>
+              <option value="markdown">Markdown</option>
+              <option value="links">链接 (文本 + 地址)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>最大条数</label>
+            <input type="number" id="g-max" value="50" min="1" max="500">
+          </div>
+        </div>
+      </div>
+
+      <!-- Markdown -->
+      <div class="mode-panel" data-panel="markdown" hidden>
+        <div class="row">
+          <div class="field" style="grid-column:span 2">
+            <label>正文选择器 <span class="hint">留空自动识别 article / main 等正文区</span></label>
+            <input type="text" id="m-selector" placeholder="例如：article 或 .post-content" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>选择器语法</label>
+            <select id="m-kind"><option value="css">CSS</option><option value="xpath">XPath</option></select>
+          </div>
+        </div>
+        <div class="empty-tip">自动剔除 script、导航、页脚、广告与弹窗等噪声元素，生成适合 LLM / 笔记的干净 Markdown。</div>
+      </div>
+
+      <!-- 列表/表格 -->
+      <div class="mode-panel" data-panel="table" hidden>
+        <div class="row">
+          <div class="field" style="grid-column:span 2">
+            <label>列表项选择器 <span class="hint">每条记录的容器元素</span></label>
+            <input type="text" id="t-selector" placeholder="例如：article.product_pod 或 tr" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>选择器语法</label>
+            <select id="t-kind"><option value="css">CSS</option><option value="xpath">XPath</option></select>
+          </div>
+          <div class="field">
+            <label>最大条数</label>
+            <input type="number" id="t-max" value="100" min="1" max="500">
+          </div>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="t-auto"> 自动识别网页中的 &lt;table&gt; 表格（无需填写选择器与字段）</label>
+        <div class="fields-box" id="t-fields-box">
+          <div class="fields-head"><span>字段映射（相对于每条列表项）</span><button class="btn btn-sm" type="button" data-add-fields="t-fields">+ 添加字段</button></div>
+          <div id="t-fields"></div>
+        </div>
+      </div>
+
+      <!-- 通用框架 -->
+      <div class="mode-panel" data-panel="framework" hidden>
+        <div class="row">
+          <div class="field" style="grid-column:span 2">
+            <label>数据容器选择器</label>
+            <input type="text" id="f-selector" placeholder="例如：.quote" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>选择器语法</label>
+            <select id="f-kind"><option value="css">CSS</option><option value="xpath">XPath</option></select>
+          </div>
+          <div class="field">
+            <label>下一页链接选择器 <span class="hint">留空只抓当前页</span></label>
+            <input type="text" id="f-next" placeholder="例如：.next a" autocomplete="off">
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <div class="field"><label>最大页数</label><input type="number" id="f-pages" value="3" min="1" max="20"></div>
+          <div class="field"><label>最大条数</label><input type="number" id="f-max" value="200" min="1" max="500"></div>
+          <div class="field"><label>翻页间隔（秒）</label><input type="number" id="f-delay" value="0.2" min="0" max="5" step="0.1"></div>
+        </div>
+        <div class="fields-box" style="margin-top:14px">
+          <div class="fields-head">
+            <span>字段映射</span>
+            <div class="inline">
+              <button class="btn btn-sm" type="button" id="save-rule">保存规则</button>
+              <button class="btn btn-sm" type="button" id="load-rule">加载规则</button>
+              <button class="btn btn-sm" type="button" data-add-fields="f-fields">+ 添加字段</button>
+            </div>
+          </div>
+          <div id="f-fields"></div>
+        </div>
+      </div>
+
+      <details class="adv">
+        <summary>高级选项</summary>
+        <div class="row" style="margin-top:14px">
+          <div class="field">
+            <label>请求超时（秒）</label>
+            <input type="number" id="adv-timeout" value="20" min="3" max="60">
+          </div>
+          <div class="field">
+            <label>TLS 指纹伪装</label>
+            <select id="adv-impersonate">
+              <option value="chrome">Chrome（推荐）</option>
+              <option value="safari">Safari</option>
+              <option value="firefox">Firefox</option>
+              <option value="none">不伪装</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:8px">
+            <label class="check"><input type="checkbox" id="adv-stealth"> 隐身浏览器模式 <span class="hint">需先执行 scrapling install</span></label>
+          </div>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="run-btn" type="button">开始抓取</button>
+        <span class="status-line" id="status-line">快捷键 Ctrl + Enter</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="result-card">
+    <div class="result-head">
+      <div class="result-title" id="result-title">抓取结果</div>
+      <div class="toolbar" id="result-toolbar" hidden></div>
+    </div>
+    <div id="result-body">
+      <div class="placeholder"><div class="big">🕷️</div><div>选择一种模式，填入网址后点击「开始抓取」</div></div>
+    </div>
+  </section>
+
+  <section class="card" id="history-card" hidden>
+    <div class="section-title">最近抓取</div>
+    <div id="history-list"></div>
+  </section>
+
+  <div class="footer">基于 <a href="https://github.com/D4Vinci/Scrapling" target="_blank" rel="noopener">D4Vinci/Scrapling</a> 引擎 · 仅在本机运行，不上传任何数据 · 请遵守目标网站 robots.txt 与服务条款</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentMode = 'general';
+let result = null;
+let currentView = 'table';
+let searchText = '';
+
+const EXAMPLES = {
+  general: {url:'https://quotes.toscrape.com/', selector:'.quote', kind:'css', extract:'text', max:10},
+  markdown: {url:'https://quotes.toscrape.com/', selector:'', kind:'css'},
+  table: {url:'https://books.toscrape.com/', selector:'article.product_pod', kind:'css', max:20,
+    fields:[{name:'书名',selector:'h3 a',type:'attr',attr:'title'},{name:'价格',selector:'.price_color::text',type:'text'},{name:'评分',selector:'p.star-rating',type:'attr',attr:'class'},{name:'详情链接',selector:'h3 a',type:'attr',attr:'href'}]},
+  framework: {url:'https://quotes.toscrape.com/', selector:'.quote', kind:'css', next:'.next a', pages:3, max:60, delay:0.2,
+    fields:[{name:'名言',selector:'.text::text',type:'text'},{name:'作者',selector:'.author::text',type:'text'}]}
+};
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._timer); toast._timer = setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function fieldRow(fieldsId, data={}){
+  const row = document.createElement('div'); row.className = 'field-row';
+  row.innerHTML = `
+    <input type="text" class="f-name" placeholder="字段名" value="${esc(data.name||'')}">
+    <input type="text" class="f-sel" placeholder="选择器，如 h3 a::attr(href)" value="${esc(data.selector||'')}">
+    <select class="f-type">
+      <option value="text">文本</option><option value="attr">属性</option>
+      <option value="html">HTML</option><option value="markdown">Markdown</option>
+    </select>
+    <button class="del" type="button" title="删除">×</button>`;
+  row.querySelector('.f-type').value = data.type || 'text';
+  row.querySelector('.del').onclick = () => row.remove();
+  $(fieldsId).appendChild(row);
+  return row;
+}
+
+function getFields(fieldsId){
+  return [...$(fieldsId).querySelectorAll('.field-row')].map(r => ({
+    name: r.querySelector('.f-name').value.trim(),
+    selector: r.querySelector('.f-sel').value.trim(),
+    type: r.querySelector('.f-type').value,
+    attr: 'href'
+  })).filter(f => f.selector || f.name);
+}
+
+function setFields(fieldsId, list){
+  $(fieldsId).innerHTML = '';
+  (list || []).forEach(f => fieldRow(fieldsId, f));
+}
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function setMode(mode){
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('.mode-panel').forEach(p => p.hidden = p.dataset.panel !== mode);
+  loadExample(false);
+}
+
+function loadExample(notify=true){
+  const ex = EXAMPLES[currentMode];
+  $('url').value = ex.url;
+  if(currentMode==='general'){
+    $('g-selector').value = ex.selector; $('g-kind').value = ex.kind;
+    $('g-extract').value = ex.extract; $('g-max').value = ex.max;
+  } else if(currentMode==='markdown'){
+    $('m-selector').value = ex.selector; $('m-kind').value = ex.kind;
+  } else if(currentMode==='table'){
+    $('t-selector').value = ex.selector; $('t-kind').value = ex.kind;
+    $('t-max').value = ex.max; $('t-auto').checked = false;
+    setFields('t-fields', ex.fields);
+  } else if(currentMode==='framework'){
+    $('f-selector').value = ex.selector; $('f-kind').value = ex.kind;
+    $('f-next').value = ex.next; $('f-pages').value = ex.pages;
+    $('f-max').value = ex.max; $('f-delay').value = ex.delay;
+    setFields('f-fields', ex.fields);
+  }
+  if(notify) toast('已载入示例：' + new URL(ex.url).hostname);
+}
+
+function collectParams(){
+  const base = {
+    mode: currentMode,
+    url: $('url').value.trim(),
+    timeout: Number($('adv-timeout').value) || 20,
+    impersonate: $('adv-impersonate').value,
+    stealth: $('adv-stealth').checked
+  };
+  if(currentMode==='general') Object.assign(base,{
+    selector:$('g-selector').value.trim(), selector_type:$('g-kind').value,
+    extract:$('g-extract').value, max_items:Number($('g-max').value)||50
+  });
+  if(currentMode==='markdown') Object.assign(base,{
+    selector:$('m-selector').value.trim(), selector_type:$('m-kind').value
+  });
+  if(currentMode==='table') Object.assign(base,{
+    selector:$('t-selector').value.trim(), selector_type:$('t-kind').value,
+    max_items:Number($('t-max').value)||100, auto_table:$('t-auto').checked,
+    fields: $('t-auto').checked ? [] : getFields('t-fields')
+  });
+  if(currentMode==='framework') Object.assign(base,{
+    selector:$('f-selector').value.trim(), selector_type:$('f-kind').value,
+    next_selector:$('f-next').value.trim(), max_pages:Number($('f-pages').value)||1,
+    max_items:Number($('f-max').value)||200, delay:Number($('f-delay').value)||0,
+    fields:getFields('f-fields')
+  });
+  return base;
+}
+
+async function run(){
+  const params = collectParams();
+  if(!params.url){ toast('请先填写目标网址'); $('url').focus(); return; }
+  const btn = $('run-btn'), line = $('status-line');
+  btn.disabled = true; btn.textContent = '抓取中…';
+  line.className = 'status-line'; line.textContent = '正在请求并解析页面…';
+  $('result-toolbar').hidden = true;
+  $('result-body').innerHTML = '<div class="loading"><span class="spinner"></span>正在抓取 ' + esc(params.url) + '</div>';
+  try{
+    const resp = await fetch('/api/scrape', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(params)
+    });
+    const data = await resp.json();
+    if(!data.ok) throw new Error(data.error || '抓取失败');
+    result = data;
+    currentView = (data.mode === 'markdown') ? 'markdown' : (data.items && data.items.length ? 'table' : 'content');
+    searchText = '';
+    renderResult();
+    pushHistory(params, data);
+    line.textContent = '完成 · ' + data.elapsed_ms + ' ms · ' + (data.stats?.items ?? 0) + ' 条';
+  }catch(err){
+    result = null;
+    $('result-title').textContent = '抓取失败';
+    $('result-body').innerHTML = '<div class="error-box"><strong>出错了：</strong>' + esc(err.message) + '</div>';
+    line.className = 'status-line err'; line.textContent = '抓取失败';
+  }finally{
+    btn.disabled = false; btn.textContent = '开始抓取';
+  }
+}
+
+function renderResult(){
+  if(!result) return;
+  const items = result.items || [];
+  const cols = result.columns || (items[0] ? Object.keys(items[0]) : []);
+  const hasTable = items.length > 0;
+  const hasMd = !!result.markdown;
+  const hasContent = !!result.content && !hasMd;
+  const views = [];
+  if(hasTable) views.push(['table','数据表格']);
+  if(hasMd) views.push(['markdown','Markdown']);
+  if(hasContent) views.push(['content','原文']);
+  views.push(['json','JSON']);
+  if(!views.some(v=>v[0]===currentView)) currentView = views[0][0];
+
+  $('result-title').innerHTML = '抓取结果 <span class="chip ok">HTTP ' + result.status + '</span>';
+  $('result-toolbar').hidden = false;
+  $('result-toolbar').innerHTML = `
+    ${hasTable ? '<input type="text" id="search-box" placeholder="筛选结果…" value="'+esc(searchText)+'">' : ''}
+    <div class="spacer"></div>
+    <button class="btn btn-sm" data-export="json">导出 JSON</button>
+    ${hasTable ? '<button class="btn btn-sm" data-export="csv">导出 CSV</button>' : ''}
+    ${hasMd ? '<button class="btn btn-sm" data-export="md">导出 .md</button>' : ''}
+    ${hasContent ? '<button class="btn btn-sm" data-export="txt">导出 .txt</button>' : ''}
+    <button class="btn btn-sm" data-copy="1">复制</button>`;
+
+  const meta = [
+    result.title ? '标题：' + result.title : '',
+    '来源：' + result.final_url,
+    '耗时：' + result.elapsed_ms + ' ms',
+    '条目：' + items.length,
+    result.stats?.pages > 1 ? '页数：' + result.stats.pages : '',
+    hasMd ? '字符数：' + (result.stats?.characters ?? result.markdown.length) : ''
+  ].filter(Boolean);
+  let html = '<div class="meta">' + meta.map(m=>'<span class="chip">'+esc(m)+'</span>').join('') + '</div>';
+  html += '<div class="tabs">' + views.map(([k,label])=>
+    '<button class="tab '+(k===currentView?'active':'')+'" data-view="'+k+'">'+label+'</button>').join('') + '</div>';
+  html += '<div id="view-body"></div>';
+  $('result-body').innerHTML = html;
+
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => { currentView = t.dataset.view; renderResult(); });
+  document.querySelectorAll('[data-export]').forEach(b => b.onclick = () => doExport(b.dataset.export));
+  document.querySelector('[data-copy]')?.addEventListener('click', copyResult);
+  $('search-box')?.addEventListener('input', e => { searchText = e.target.value; renderTableView(); });
+
+  renderTableView();
+}
+
+function filteredItems(){
+  const items = result.items || [];
+  if(!searchText.trim()) return items;
+  const q = searchText.trim().toLowerCase();
+  return items.filter(row => Object.values(row).some(v => String(v??'').toLowerCase().includes(q)));
+}
+
+function renderTableView(){
+  const box = $('view-body'); if(!box) return;
+  if(currentView === 'json'){
+    const payload = (currentMode === 'markdown' || currentMode === 'general' && !(result.items||[]).length)
+      ? {url:result.final_url, title:result.title, markdown:result.markdown, content:result.content}
+      : {url:result.final_url, title:result.title, stats:result.stats, items:result.items};
+    box.innerHTML = '<pre class="output">'+esc(JSON.stringify(payload,null,2))+'</pre>';
+  } else if(currentView === 'markdown'){
+    box.innerHTML = '<div class="md-preview">'+simpleMarkdown(result.markdown)+'</div>';
+  } else if(currentView === 'content'){
+    box.innerHTML = '<pre class="output">'+esc(result.content)+'</pre>';
+  } else {
+    const rows = filteredItems();
+    const cols = result.columns && result.columns.length ? result.columns : (result.items?.[0] ? Object.keys(result.items[0]) : []);
+    if(!rows.length){ box.innerHTML = '<div class="placeholder">没有匹配的数据</div>'; return; }
+    let html = '<div class="table-scroll"><table class="data"><thead><tr><th style="width:46px">#</th>' +
+      cols.map(c => '<th>'+esc(c)+'</th>').join('') + '</tr></thead><tbody>';
+    rows.forEach((row, i) => {
+      html += '<tr><td style="color:#9ca3af">'+(i+1)+'</td>' +
+        cols.map(c => {
+          const v = String(row[c] ?? '');
+          const isUrl = /^https?:\/\//i.test(v);
+          return '<td>'+(isUrl ? '<a href="'+esc(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a>' : esc(v))+'</td>';
+        }).join('') + '</tr>';
+    });
+    box.innerHTML = html + '</tbody></table></div>';
+  }
+}
+
+function simpleMarkdown(md){
+  const lines = String(md||'').split('\n');
+  let out = '', inCode = false;
+  for(const line of lines){
+    const e = esc(line);
+    if(line.trim().startsWith('```')){ out += inCode ? '</code></pre>' : '<pre><code>'; inCode = !inCode; out += '\n'; continue; }
+    if(inCode){ out += e + '\n'; continue; }
+    if(/^### /.test(line)) out += '<h3>'+e.slice(4)+'</h3>';
+    else if(/^## /.test(line)) out += '<h2>'+e.slice(3)+'</h2>';
+    else if(/^# /.test(line)) out += '<h1>'+e.slice(2)+'</h1>';
+    else if(/^> /.test(line)) out += '<blockquote>'+e.slice(2)+'</blockquote>';
+    else if(/^[-*] /.test(line)) out += '<p>• '+e.slice(2)+'</p>';
+    else if(!line.trim()) out += '';
+    else out += '<p>'+e.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/`([^`]+)`/g,'<code>$1</code>')+'</p>';
+  }
+  if(inCode) out += '</code></pre>';
+  return out;
+}
+
+function downloadFile(name, text, mime){
+  const blob = new Blob([text], {type: mime});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  toast('已导出 ' + name);
+}
+
+function slug(){
+  try{ return new URL(result.final_url).hostname.replace(/[^a-z0-9.-]/gi,'_'); }catch{ return 'result'; }
+}
+
+function csvEscape(v){
+  const s = String(v ?? '');
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+
+function doExport(kind){
+  if(!result) return;
+  const s = slug();
+  if(kind==='json'){
+    const payload = result.items?.length ? {url:result.final_url,title:result.title,stats:result.stats,items:result.items}
+      : {url:result.final_url,title:result.title,markdown:result.markdown,content:result.content};
+    downloadFile(s+'.json', JSON.stringify(payload,null,2), 'application/json;charset=utf-8');
+  } else if(kind==='csv'){
+    const items = result.items || [];
+    const cols = result.columns || (items[0] ? Object.keys(items[0]) : []);
+    const csv = '\uFEFF' + [cols.map(csvEscape).join(',')]
+      .concat(items.map(r => cols.map(c => csvEscape(r[c])).join(','))).join('\r\n');
+    downloadFile(s+'.csv', csv, 'text/csv;charset=utf-8');
+  } else if(kind==='md'){
+    downloadFile(s+'.md', result.markdown, 'text/markdown;charset=utf-8');
+  } else if(kind==='txt'){
+    downloadFile(s+'.txt', result.content, 'text/plain;charset=utf-8');
+  }
+}
+
+async function copyResult(){
+  const text = currentView==='markdown' ? result.markdown
+    : (currentView==='content' ? result.content
+    : (result.items?.length ? JSON.stringify(result.items,null,2) : (result.markdown || result.content)));
+  try{ await navigator.clipboard.writeText(text || ''); toast('已复制到剪贴板'); }
+  catch{ toast('复制失败，请手动选择文本'); }
+}
+
+function pushHistory(params, data){
+  let list = JSON.parse(localStorage.getItem('scrapling_mini_history') || '[]');
+  list.unshift({time:Date.now(), params, title:data.title, count:data.stats?.items||0});
+  localStorage.setItem('scrapling_mini_history', JSON.stringify(list.slice(0,8)));
+  renderHistory();
+}
+
+function renderHistory(){
+  const list = JSON.parse(localStorage.getItem('scrapling_mini_history') || '[]');
+  $('history-card').hidden = !list.length;
+  if(!list.length) return;
+  $('history-list').innerHTML = list.map((h,i)=>{
+    const d = new Date(h.time);
+    const ts = d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f1f6">'+
+      '<div style="min-width:0"><span class="chip">'+esc(h.params.mode)+'</span> <strong style="font-size:12.5px">'+esc(h.title||h.params.url)+'</strong>'+
+      '<div style="font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(h.params.url)+' · '+h.count+' 条 · '+ts+'</div></div>'+
+      '<button class="btn btn-sm" data-hist="'+i+'">回填</button></div>';
+  }).join('');
+  document.querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>{
+    const h = list[Number(b.dataset.hist)];
+    const p = h.params;
+    setMode(p.mode);
+    $('url').value = p.url;
+    if(p.mode==='general'){$('g-selector').value=p.selector||'';$('g-kind').value=p.selector_type||'css';$('g-extract').value=p.extract||'text';$('g-max').value=p.max_items||50;}
+    if(p.mode==='markdown'){$('m-selector').value=p.selector||'';$('m-kind').value=p.selector_type||'css';}
+    if(p.mode==='table'){$('t-selector').value=p.selector||'';$('t-kind').value=p.selector_type||'css';$('t-max').value=p.max_items||100;$('t-auto').checked=!!p.auto_table;setFields('t-fields',p.fields);}
+    if(p.mode==='framework'){$('f-selector').value=p.selector||'';$('f-kind').value=p.selector_type||'css';$('f-next').value=p.next_selector||'';$('f-pages').value=p.max_pages||1;$('f-max').value=p.max_items||200;$('f-delay').value=p.delay??0.2;setFields('f-fields',p.fields);}
+    toast('已回填历史参数'); window.scrollTo({top:0,behavior:'smooth'});
+  });
+}
+
+function saveRule(){
+  const rule = {selector:$('f-selector').value, kind:$('f-kind').value, next:$('f-next').value,
+    pages:$('f-pages').value, max:$('f-max').value, delay:$('f-delay').value, fields:getFields('f-fields')};
+  let rules = JSON.parse(localStorage.getItem('scrapling_mini_rules') || '[]');
+  const name = prompt('给这条抓取规则起个名字：', new URL($('url').value||'https://site.com').hostname);
+  if(!name) return;
+  rules = rules.filter(r=>r.name!==name); rules.unshift({name, rule});
+  localStorage.setItem('scrapling_mini_rules', JSON.stringify(rules.slice(0,20)));
+  toast('规则「'+name+'」已保存');
+}
+function loadRule(){
+  const rules = JSON.parse(localStorage.getItem('scrapling_mini_rules') || '[]');
+  if(!rules.length){ toast('还没有保存过规则'); return; }
+  const name = prompt('输入要加载的规则名（可选规则：'+rules.slice(0,5).map(r=>r.name).join('、')+'）：', rules[0].name);
+  const found = rules.find(r=>r.name===name);
+  if(!found){ toast('未找到该规则'); return; }
+  const r = found.rule;
+  $('f-selector').value=r.selector||''; $('f-kind').value=r.kind||'css'; $('f-next').value=r.next||'';
+  $('f-pages').value=r.pages||1; $('f-max').value=r.max||200; $('f-delay').value=r.delay??0.2;
+  setFields('f-fields', r.fields); toast('已加载规则「'+found.name+'」');
+}
+
+document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('load-example').onclick = () => loadExample(true);
+$('run-btn').onclick = run;
+$('save-rule').onclick = saveRule;
+$('load-rule').onclick = loadRule;
+document.querySelectorAll('[data-add-fields]').forEach(b => b.onclick = () => fieldRow(b.dataset.addFields));
+document.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey) && e.key==='Enter') run(); });
+
+setMode('general');
+renderHistory();
+</script>
+</body>
+</html>
