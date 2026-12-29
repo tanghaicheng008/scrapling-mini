@@ -113,6 +113,8 @@ pre.output{margin:0;padding:16px;background:#f8f9fc;border:1px solid var(--borde
 .placeholder{text-align:center;padding:48px 20px;color:var(--muted)}
 .placeholder .big{font-size:30px;margin-bottom:8px;opacity:.55}
 .error-box{background:var(--danger-soft);border:1px solid #fecaca;color:#991b1b;padding:14px 16px;border-radius:10px;font-size:13px}
+.warn-box{background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:9px;font-size:12.5px;margin-bottom:12px}
+.warn-box code{background:#fef3c7;padding:1px 6px;border-radius:4px;font-family:ui-monospace,Consolas,monospace}
 .loading{display:flex;align-items:center;gap:10px;color:var(--primary);padding:36px 10px;justify-content:center;font-weight:600}
 .spinner{width:18px;height:18px;border:2.5px solid #c7d2fe;border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -454,16 +456,20 @@ async function run(){
     const data = await resp.json();
     if(!data.ok) throw new Error(data.error || '抓取失败');
     result = data;
-    currentView = (data.mode === 'markdown') ? 'markdown' : (data.items && data.items.length ? 'table' : 'content');
+    currentView = (data.mode === 'markdown') ? 'markdown'
+      : (data.items && data.items.length ? 'table' : (data.content ? 'content' : (data.preview ? 'preview' : 'json')));
     searchText = '';
     renderResult();
     pushHistory(params, data);
     line.textContent = '完成 · ' + data.elapsed_ms + ' ms · ' + (data.stats?.items ?? 0) + ' 条';
   }catch(err){
     result = null;
+    const offline = /Failed to fetch|NetworkError|ECONNREFUSED|Load failed/i.test(err.message);
     $('result-title').textContent = '抓取失败';
-    $('result-body').innerHTML = '<div class="error-box"><strong>出错了：</strong>' + esc(err.message) + '</div>';
-    line.className = 'status-line err'; line.textContent = '抓取失败';
+    $('result-body').innerHTML = '<div class="error-box"><strong>出错了：</strong>' + esc(err.message) +
+      (offline ? '<div style="margin-top:10px">本地抓取服务似乎没有运行。请在本机执行 <code>python server.py --port 8765</code>（或双击 <code>start.bat</code>）启动服务后重试。</div>' : '') +
+      '</div>';
+    line.className = 'status-line err'; line.textContent = offline ? '本地服务未运行' : '抓取失败';
   }finally{
     btn.disabled = false; btn.textContent = '开始抓取';
   }
@@ -476,10 +482,12 @@ function renderResult(){
   const hasTable = items.length > 0;
   const hasMd = !!result.markdown;
   const hasContent = !!result.content && !hasMd;
+  const hasPreview = !!result.preview && !hasContent && !hasMd;
   const views = [];
   if(hasTable) views.push(['table','数据表格']);
   if(hasMd) views.push(['markdown','Markdown']);
   if(hasContent) views.push(['content','原文']);
+  if(hasPreview) views.push(['preview','整页预览']);
   views.push(['json','JSON']);
   if(!views.some(v=>v[0]===currentView)) currentView = views[0][0];
 
@@ -491,7 +499,7 @@ function renderResult(){
     <button class="btn btn-sm" data-export="json">导出 JSON</button>
     ${hasTable ? '<button class="btn btn-sm" data-export="csv">导出 CSV</button>' : ''}
     ${hasMd ? '<button class="btn btn-sm" data-export="md">导出 .md</button>' : ''}
-    ${hasContent ? '<button class="btn btn-sm" data-export="txt">导出 .txt</button>' : ''}
+    ${(hasContent || hasPreview) ? '<button class="btn btn-sm" data-export="txt">导出 .txt</button>' : ''}
     <button class="btn btn-sm" data-copy="1">复制</button>`;
 
   const meta = [
@@ -503,6 +511,7 @@ function renderResult(){
     hasMd ? '字符数：' + (result.stats?.characters ?? result.markdown.length) : ''
   ].filter(Boolean);
   let html = '<div class="meta">' + meta.map(m=>'<span class="chip">'+esc(m)+'</span>').join('') + '</div>';
+  if((result.warnings || []).length) html += result.warnings.map(w=>'<div class="warn-box">⚠ '+esc(w)+'</div>').join('');
   html += '<div class="tabs">' + views.map(([k,label])=>
     '<button class="tab '+(k===currentView?'active':'')+'" data-view="'+k+'">'+label+'</button>').join('') + '</div>';
   html += '<div id="view-body"></div>';
@@ -527,13 +536,13 @@ function renderTableView(){
   const box = $('view-body'); if(!box) return;
   if(currentView === 'json'){
     const payload = (currentMode === 'markdown' || currentMode === 'general' && !(result.items||[]).length)
-      ? {url:result.final_url, title:result.title, markdown:result.markdown, content:result.content}
+      ? {url:result.final_url, title:result.title, markdown:result.markdown, content:result.content||result.preview, warnings:result.warnings}
       : {url:result.final_url, title:result.title, stats:result.stats, items:result.items};
     box.innerHTML = '<pre class="output">'+esc(JSON.stringify(payload,null,2))+'</pre>';
   } else if(currentView === 'markdown'){
     box.innerHTML = '<div class="md-preview">'+simpleMarkdown(result.markdown)+'</div>';
-  } else if(currentView === 'content'){
-    box.innerHTML = '<pre class="output">'+esc(result.content)+'</pre>';
+  } else if(currentView === 'content' || currentView === 'preview'){
+    box.innerHTML = '<pre class="output">'+esc(result.content || result.preview || '')+'</pre>';
   } else {
     const rows = filteredItems();
     const cols = result.columns && result.columns.length ? result.columns : (result.items?.[0] ? Object.keys(result.items[0]) : []);
@@ -595,7 +604,7 @@ function doExport(kind){
   const s = slug();
   if(kind==='json'){
     const payload = result.items?.length ? {url:result.final_url,title:result.title,stats:result.stats,items:result.items}
-      : {url:result.final_url,title:result.title,markdown:result.markdown,content:result.content};
+      : {url:result.final_url,title:result.title,markdown:result.markdown,content:result.content||result.preview,warnings:result.warnings};
     downloadFile(s+'.json', JSON.stringify(payload,null,2), 'application/json;charset=utf-8');
   } else if(kind==='csv'){
     const items = result.items || [];
@@ -606,14 +615,14 @@ function doExport(kind){
   } else if(kind==='md'){
     downloadFile(s+'.md', result.markdown, 'text/markdown;charset=utf-8');
   } else if(kind==='txt'){
-    downloadFile(s+'.txt', result.content, 'text/plain;charset=utf-8');
+    downloadFile(s+'.txt', result.content || result.preview || '', 'text/plain;charset=utf-8');
   }
 }
 
 async function copyResult(){
   const text = currentView==='markdown' ? result.markdown
-    : (currentView==='content' ? result.content
-    : (result.items?.length ? JSON.stringify(result.items,null,2) : (result.markdown || result.content)));
+    : (currentView==='content' || currentView==='preview' ? (result.content || result.preview)
+    : (result.items?.length ? JSON.stringify(result.items,null,2) : (result.markdown || result.content || result.preview)));
   try{ await navigator.clipboard.writeText(text || ''); toast('已复制到剪贴板'); }
   catch{ toast('复制失败，请手动选择文本'); }
 }

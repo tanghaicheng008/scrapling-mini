@@ -467,6 +467,19 @@ def handle_scrape(payload: dict, allow_local: bool = False) -> dict:
     })
     result.setdefault("content", "")
     result.setdefault("markdown", "")
+    warnings = []
+    if not result.get("items") and not result.get("content") and not result.get("markdown"):
+        selector = str(payload.get("selector") or "").strip()
+        if selector:
+            warnings.append(
+                f"选择器「{selector}」未匹配到元素；已附上整页文本预览，可调整选择器或留空抓取整页。"
+            )
+        elif mode in ("table", "framework"):
+            warnings.append("未提取到结构化数据；可尝试更换容器选择器或字段映射。")
+        else:
+            warnings.append("未提取到内容，可能页面依赖 JavaScript 渲染，可尝试勾选「隐身浏览器模式」。")
+        result["preview"] = clean_text(page.get_all_text())[:4000]
+    result["warnings"] = warnings
     stats = result.setdefault("stats", {})
     stats.setdefault("items", len(result.get("items") or []))
     stats.setdefault("pages", 1)
